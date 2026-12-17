@@ -249,15 +249,23 @@ function scanSource (root, paths) {
   return { findings, files: files.length, missing }
 }
 
+// Every rule id a finding can carry, for --rule. README.md documents each one.
+const RULES = [
+  'removed-entry', 'removed-export', 'removed-method', 'removed-req-property', 'route-after-next', 'bearer-auth-option',
+  'ssg-hook', 'signed-cookie', 'json-undefined', 'wildcard-optional-param', 'mid-segment-wildcard',
+  'peer-excludes-v5', 'dependency-breaks', 'dependency-may-break', 'node-version', 'module-resolution'
+]
+
 function run (root, opts = {}) {
   const deps = checkDeps(root)
   const src = scanSource(root, opts.paths && opts.paths.length ? opts.paths : ['.'])
   const ignore = new Set(opts.ignore || [])
+  const only = opts.rule && opts.rule.length ? new Set(opts.rule) : null
   const order = { error: 0, warning: 1, notice: 2 }
   const findings = [...deps.findings, ...checkConfig(root), ...src.findings]
-    .filter((f) => !ignore.has(f.package) && !ignore.has(f.rule))
+    .filter((f) => !ignore.has(f.package) && !ignore.has(f.rule) && (!only || only.has(f.rule)))
     .sort((a, b) => order[a.level] - order[b.level] || a.file.localeCompare(b.file) || a.line - b.line)
   return { findings, hono: deps.hono, packages: deps.packages, checked: deps.checked, files: src.files, missing: src.missing }
 }
 
-module.exports = { LABEL, run, checkDeps, checkConfig, scanPackage, scanSource, installed, allows }
+module.exports = { LABEL, RULES, run, checkDeps, checkConfig, scanPackage, scanSource, installed, allows }

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict'
 const path = require('path')
-const { run } = require('../src/check')
+const { run, RULES } = require('../src/check')
 const { DATA } = require('../src/rules')
 const pkg = require('../package.json')
 
@@ -15,6 +15,7 @@ Options:
   --root <dir>       project root with package.json (default: .)
   --format <f>       text (default), json, github, markdown, sarif
   --ignore <x>       skip a package name or a rule (repeatable)
+  --rule <id>        run only this rule (repeatable)
   --strict           exit 1 on warnings too
   -h, --help         this help
 
@@ -23,7 +24,7 @@ Exit code: 0 nothing broken, 1 errors found, 2 bad usage.
 const FORMATS = ['text', 'json', 'github', 'markdown', 'sarif']
 
 function parse (argv) {
-  const o = { paths: [], ignore: [], format: 'text', root: '.', strict: false }
+  const o = { paths: [], ignore: [], rule: [], format: 'text', root: '.', strict: false }
   for (let i = 0; i < argv.length; i++) {
     let a = argv[i]
     let inline = null
@@ -37,12 +38,15 @@ function parse (argv) {
     if (a === '-h' || a === '--help') o.help = true
     else if (a === '--strict') o.strict = true
     else if (a === '--ignore') o.ignore.push(value())
+    else if (a === '--rule') o.rule.push(value())
     else if (a === '--format') o.format = value()
     else if (a === '--root') o.root = value()
     else if (a.startsWith('-')) throw new Error(`unknown option ${a}`)
     else o.paths.push(a)
   }
   if (!FORMATS.includes(o.format)) throw new Error(`unknown format ${o.format}`)
+  const unknown = o.rule.filter((r) => !RULES.includes(r))
+  if (unknown.length) throw new Error(`unknown rule ${unknown.join(', ')}. Valid rules:\n  ${RULES.join('\n  ')}`)
   return o
 }
 
