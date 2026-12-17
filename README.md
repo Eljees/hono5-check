@@ -88,7 +88,10 @@ Against the published `hono@4.13.27` and `hono@5.0.3`. `test/behaviour.test.js` 
 
 ## Limits
 
-- It reads text, not types. It recognises an app by `new Hono()` or a `: Hono` annotation, so `app.mount()` on something built by a factory is missed.
+- It reads text, not types. It recognises local apps from `new Hono()`, a `: Hono`
+  annotation, a known app's `basePath()`, or `createApp()` on a factory made
+  with `createFactory` from `hono/factory`. It does not follow apps or factories
+  across files.
 - Type-only changes (`c.req.json()` now returns `unknown`, `c.req.query()` may hold `undefined`) are left to `tsc`.
 - "Uses nothing that v5 removed" means none of these rules matched. It is not a test run with v5.
 - Yarn Plug'n'Play has no `node_modules`, so only your own code is checked.

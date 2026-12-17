@@ -51,6 +51,52 @@ test('app.mount and app.fire only on Hono apps', () => {
   assert.deepStrictEqual(rules(app + "createApp(App).mount('#app')"), [])
 })
 
+test('apps made from a known app with basePath retain removed-method checks', () => {
+  assert.deepStrictEqual(rules(app + [
+    "const api = app.basePath('/api')",
+    "const v1 = api.basePath('/v1')",
+    "api.mount('/x', h)",
+    'v1.fire()'
+  ].join('\n')), ['5:error:removed-method', '6:error:removed-method'])
+})
+
+test('apps from a Hono factory are detected with a named import alias and a type argument', () => {
+  assert.deepStrictEqual(rules([
+    "import { createFactory as makeFactory } from 'hono/factory'",
+    'const $factory = makeFactory<Env>()',
+    'const $app = $factory.createApp()',
+    "const api = $app.basePath('/api')",
+    "api.mount('/x', h)",
+    '$app.fire()'
+  ].join('\n')), ['5:error:removed-method', '6:error:removed-method'])
+})
+
+test('hono/factory CommonJS destructuring is recognised', () => {
+  assert.deepStrictEqual(rules([
+    "const { createFactory: makeFactory } = require('hono/factory')",
+    'const factory = makeFactory()',
+    'const router = factory.createApp()',
+    'router.fire()'
+  ].join('\n')), ['4:error:removed-method'])
+})
+
+test('Vue and unrelated factories and basePath methods are not Hono apps', () => {
+  assert.deepStrictEqual(rules(app + [
+    "import { createApp } from 'vue'",
+    "import { createMiddleware } from 'hono/factory'",
+    "import { createFactory } from './factory.js'",
+    'const factory = createFactory()',
+    'const unrelated = factory.createApp()',
+    "unrelated.mount('#app')",
+    "const scoped = otherRouter.basePath('/api')",
+    'scoped.fire()',
+    'const x = createApp(App)',
+    "x.mount('#app')",
+    '// const notAnApp = app.basePath("/example")',
+    "notAnApp.mount('/x', h)"
+  ].join('\n')), [])
+})
+
 test('req.routePath and req.matchedRoutes, not the new helpers', () => {
   assert.deepStrictEqual(rules(app + 'app.use((c) => c.req.routePath)\nc.req.matchedRoutes.map(f)'), ['3:error:removed-req-property', '4:error:removed-req-property'])
   assert.deepStrictEqual(rules(app + "import { routePath } from 'hono/route'\nroutePath(c)"), [])

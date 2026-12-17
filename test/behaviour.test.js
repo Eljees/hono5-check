@@ -50,6 +50,18 @@ test('app and request', { skip }, async () => {
   ])
 })
 
+test('apps returned by basePath and createApp lose the same methods', { skip }, async () => {
+  const r = await both(async (d) => {
+    const { Hono } = await load(d, 'index.js')
+    const { createFactory } = await load(d, 'helper/factory/index.js')
+    return [new Hono().basePath('/api'), createFactory().createApp()].map((app) => [typeof app.mount, typeof app.fire])
+  })
+  assert.deepStrictEqual(r, [
+    [['function', 'function'], ['function', 'function']],
+    [['undefined', 'undefined'], ['undefined', 'undefined']]
+  ])
+})
+
 test('bearer auth, SSG hooks and signed cookies change in silence', { skip }, async () => {
   const bearer = await both(async (d) => {
     const { Hono } = await load(d, 'index.js')
