@@ -59,6 +59,21 @@ function scanText (text, file, opts = {}) {
   const apps = new Set()
   each(/(?:\b(?:const|let|var)\s+|[;,{}]\s*)([\w$]+)\s*(?::[^=;]+)?=\s*(?:\/\*[^*]*\*\/\s*)?new\s+(?:Hono|OpenAPIHono)\b/g, (m) => apps.add(m[1]))
   each(/\b([\w$]+)\s*\??:\s*(?:Hono|OpenAPIHono)\b/g, (m) => apps.add(m[1]))
+  const factoryCreators = new Set()
+  for (const i of from('hono/factory')) {
+    if (i.typeOnly) continue
+    const bindings = /\{([^}]*)\}/.exec(i.clause)?.[1] || ''
+    for (const binding of bindings.split(',')) {
+      const m = /^createFactory(?:\s*(?:as\s+|:\s*)([\w$]+))?$/.exec(binding.trim())
+      if (m) factoryCreators.add(m[1] || 'createFactory')
+    }
+  }
+  const factories = new Set()
+  each(/\b(?:const|let|var)\s+([\w$]+)\s*(?::[^=;\n]+)?=\s*([\w$]+)(?:\s*\.\s*(basePath|createApp))?\s*(?:<[^;()]*?>\s*)?\(/g,
+    ([, name, receiver, method]) => {
+      if (!method && factoryCreators.has(receiver)) factories.add(name)
+      if ((method === 'basePath' && apps.has(receiver)) || (method === 'createApp' && factories.has(receiver))) apps.add(name)
+    })
   const REMOVED_METHODS = {
     fire: 'Use fire(app) from @hono/service-worker.',
     mount: 'Use app.all(\'/path/*\', mount(handler)) with mount() from hono/mount.'
