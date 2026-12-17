@@ -51,10 +51,10 @@ Packages with their own `"hono": "^4"` dependency are not reported: npm gives th
 
 ```
 hono5-check [paths...] [--root <dir>] [--format text|json|github|markdown|sarif]
-            [--ignore <package or rule>] [--strict]
+            [--ignore <package or rule>] [--rule <rule>] [--strict]
 ```
 
-Exit code 1 if there are errors (with `--strict`, warnings too). To skip a line, add `// hono5-check-disable-line` or put `// hono5-check-disable-next-line` above it.
+`--ignore` and `--rule` can be given more than once; `--rule` runs only the rules you name, which helps when you fix them one at a time. Exit code 1 if there are errors (with `--strict`, warnings too). To skip a line, add `// hono5-check-disable-line` or put `// hono5-check-disable-next-line` above it.
 
 ## GitHub Action
 

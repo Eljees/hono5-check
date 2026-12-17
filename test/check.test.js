@@ -5,7 +5,7 @@ const fs = require('fs')
 const os = require('os')
 const path = require('path')
 const { spawnSync } = require('child_process')
-const { run } = require('../src/check')
+const { run, RULES } = require('../src/check')
 const BIN = path.join(__dirname, '../bin/hono5-check.js')
 
 function project (files) {
@@ -85,4 +85,28 @@ test('CLI: formats, exit codes and --ignore', () => {
   assert.strictEqual(JSON.parse(cli('--format', 'sarif').stdout).runs[0].results.length, 2)
   assert.strictEqual(JSON.parse(cli('src/b.ts', '--format', 'json').stdout).files, 1)
   for (const bad of [['--nope'], ['--format', 'xml'], ['--ignore'], ['nowhere']]) assert.strictEqual(cli(...bad).status, 2)
+})
+
+test('--rule runs only the rules asked for, and an unknown one lists the valid ids', () => {
+  const dir = project({ 'package.json': {}, 'src/a.ts': "import { serveStatic } from 'hono/bun'\n", 'src/b.ts': "import { setSignedCookie } from 'hono/cookie'\n" })
+  const rules = (...a) => run(dir, ...a).findings.map((x) => x.rule)
+  assert.deepStrictEqual(rules({ rule: ['removed-entry'] }), ['removed-entry'])
+  assert.deepStrictEqual(rules({ rule: ['removed-entry', 'signed-cookie'] }), ['removed-entry', 'signed-cookie'])
+  assert.deepStrictEqual(rules({ rule: ['removed-entry'], ignore: ['removed-entry'] }), [])
+  assert.deepStrictEqual(rules({ rule: [] }), rules())
+  const cli = (...a) => spawnSync(process.execPath, [BIN, '--root', dir, ...a], { encoding: 'utf8' })
+  assert.deepStrictEqual(JSON.parse(cli('--rule', 'signed-cookie', '--format', 'json').stdout).findings.map((x) => x.rule), ['signed-cookie'])
+  assert.strictEqual(cli('--rule', 'signed-cookie').status, 0)
+  assert.strictEqual(cli('--rule=signed-cookie', '--rule', 'removed-entry').status, 1)
+  const bad = cli('--rule', 'nope')
+  assert.strictEqual(bad.status, 2)
+  assert.match(bad.stderr, /unknown rule nope/)
+  for (const id of RULES) assert.ok(bad.stderr.includes(id), id)
+  assert.strictEqual(cli('--rule').status, 2)
+})
+
+test('RULES lists every rule the README documents', () => {
+  const readme = fs.readFileSync(path.join(__dirname, '../README.md'), 'utf8')
+  const documented = [...readme.matchAll(/^\| (`[a-z0-9-]+`(?:, `[a-z0-9-]+`)*) \|/gm)].flatMap((m) => m[1].match(/[a-z0-9-]+/g))
+  assert.deepStrictEqual([...RULES].sort(), [...new Set(documented)].sort())
 })
