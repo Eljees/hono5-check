@@ -43,7 +43,7 @@ src/index.ts:3  error  removed-entry
 | `json-undefined` | `c.json(undefined)` throws |
 | `wildcard-optional-param` | A route like `/files/*/:name?` makes every request of the app fail |
 | `peer-excludes-v5`, `dependency-breaks`, `dependency-may-break` | Installed packages |
-| `node-version`, `module-resolution` | `.nvmrc` below 22.12, `"moduleResolution": "node"` |
+| `node-version`, `module-resolution` | Node below 22.12 in `.nvmrc`, `.node-version`, `engines.node` (warning) or a `FROM node:` line of a root `Dockerfile`; `"moduleResolution": "node"` |
 
 Packages with their own `"hono": "^4"` dependency are not reported: npm gives them a private copy, and v4 apps and middleware work inside a v5 app.
 
