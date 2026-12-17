@@ -56,6 +56,24 @@ test('tsconfig and Node version files', () => {
   assert.deepStrictEqual(got(project({ '.nvmrc': '22.11.0' })), ['.nvmrc:1:error:node-version'])
 })
 
+test('engines.node warns when a range still allows an older release', () => {
+  for (const node of ['>=20', '^18 || >=22.12', '22.11.0', '20 - 24', '*']) {
+    assert.deepStrictEqual(got(project({ 'package.json': { engines: { node } } })), ['package.json:1:warning:node-version'], node)
+  }
+  for (const node of ['>=22.12', '>22.11', '24.x', '>22.11.0 <22.11.1', 'lts/*', 20]) {
+    assert.deepStrictEqual(got(project({ 'package.json': { engines: { node } } })), [], String(node))
+  }
+})
+
+test('numeric Node Docker images report the line in each Dockerfile', () => {
+  const dir = project({
+    Dockerfile: '# FROM node:18\nARG NODE_VERSION\nFROM --platform=$BUILDPLATFORM node:20-alpine AS build\nFROM node:24-slim\nFROM node:${NODE_VERSION}',
+    'Dockerfile.dev': 'FROM node:latest\r\nFROM docker.io/library/node:22.11.1 AS dev\r\nFROM node:lts\r\nFROM node:22\r\nFROM ghcr.io/acme/node:20',
+    'not-Dockerfile': 'FROM node:18',
+  })
+  assert.deepStrictEqual(got(dir), ['Dockerfile:3:error:node-version', 'Dockerfile.dev:2:error:node-version'])
+})
+
 test('CLI: formats, exit codes and --ignore', () => {
   const dir = project({ 'package.json': {}, 'src/a.ts': "import { serveStatic } from 'hono/bun'\n", 'src/b.ts': "import { setSignedCookie } from 'hono/cookie'\n" })
   const cli = (...a) => spawnSync(process.execPath, [BIN, '--root', dir, ...a], { encoding: 'utf8' })

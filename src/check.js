@@ -3,7 +3,7 @@
 
 const fs = require('fs')
 const path = require('path')
-const { satisfies } = require('./semver')
+const { satisfies, allowsBelow } = require('./semver')
 const { scanText, DATA } = require('./rules')
 const { lex, imports } = require('./lex')
 const { indexUrl } = require('./anchor')
@@ -181,11 +181,28 @@ function checkDeps (root) {
 function checkConfig (root) {
   const findings = []
   const minor = (v) => { const m = /^v?(\d+)(?:\.(\d+))?/.exec(v.trim()); return m ? [+m[1], m[2] === undefined ? null : +m[2]] : null }
+  const minNode = minor(DATA.minNode)
+  const belowFloor = (v) => v && (v[0] < minNode[0] || (v[0] === minNode[0] && v[1] !== null && v[1] < minNode[1]))
   for (const f of ['.nvmrc', '.node-version']) {
     const t = readText(path.join(root, f))
     const v = t && minor(t)
-    if (v && (v[0] < 22 || (v[0] === 22 && v[1] !== null && v[1] < 12))) {
+    if (belowFloor(v)) {
       findings.push({ level: 'error', rule: 'node-version', file: f, line: 1, message: `Hono 5 needs Node.js ${DATA.minNode} or later; this file asks for ${t.trim()}.` })
+    }
+  }
+  const range = readJSON(path.join(root, 'package.json'))?.engines?.node
+  if (allowsBelow(range, DATA.minNode)) {
+    findings.push({ level: 'warning', rule: 'node-version', file: 'package.json', line: 1,
+      message: `Hono 5 needs Node.js ${DATA.minNode} or later; engines.node "${range}" allows older versions.` })
+  }
+  for (const f of list(root).filter((x) => /^Dockerfile(?:\..+)?$/.test(x))) {
+    const lines = (readText(path.join(root, f)) || '').split(/\r?\n/)
+    for (const [i, line] of lines.entries()) {
+      const from = /^\s*FROM\s+(?:--platform=\S+\s+)?(?:docker\.io\/(?:library\/)?)?node:(\d+(?:\.\d+){0,2})(?=[-\s@]|$)/i.exec(line)
+      if (from && belowFloor(minor(from[1]))) {
+        findings.push({ level: 'error', rule: 'node-version', file: f, line: i + 1,
+          message: `Hono 5 needs Node.js ${DATA.minNode} or later; this Dockerfile uses a Node.js ${from[1]} image.` })
+      }
     }
   }
   for (const f of list(root).filter((x) => /^tsconfig.*\.json$/.test(x))) {

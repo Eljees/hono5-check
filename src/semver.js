@@ -92,4 +92,27 @@ function validRange (range) {
   try { parseRange(range); return /\d|\*|^x$/i.test(String(range)) } catch { return false }
 }
 
-module.exports = { satisfies, parseVersion, validRange, cmp }
+// Find a stable release below the floor without guessing a sample version.
+function allowsBelow (range, floor) {
+  if (typeof range !== 'string' || !range.trim()) return false
+  const limit = parseVersion(floor)
+  if (!limit) return false
+  // The range parser handles release versions, not aliases or prereleases.
+  const part = String.raw`(?:0|[1-9]\d*|[xX*])`
+  const release = String.raw`v?${part}(?:\.${part}){0,2}`
+  const comparator = String.raw`(?:(?:\^|~>?|[<>]=?|=)\s*)?${release}`
+  const setPattern = new RegExp(String.raw`^(?:${release}\s+-\s+${release}|${comparator}(?:\s+${comparator})*)$`)
+  if (!range.split('||').every((set) => setPattern.test(set.trim()))) return false
+
+  return parseRange(range).some((set) => {
+    let lowest = V(0)
+    for (const [op, version] of set) {
+      if (op !== '>' && op !== '>=' && op !== '=') continue
+      const bound = op === '>' ? V(version.major, version.minor, version.patch + 1) : version
+      if (cmp(bound, lowest) > 0) lowest = bound
+    }
+    return cmp(lowest, limit) < 0 && set.every((c) => test1(c, lowest))
+  })
+}
+
+module.exports = { satisfies, parseVersion, validRange, cmp, allowsBelow }
