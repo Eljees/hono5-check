@@ -33,6 +33,72 @@ src/index.ts:3  error  removed-entry
 | `ssg-hook` | `toSSG(app, fs, { beforeRequestHook })` ignores the hook, so pages you filtered out are written |
 | `mid-segment-wildcard` | `/x*y` stops matching `/xay` |
 
+## When only the peer range excludes Hono 5
+
+If the report finds only a peer range that excludes v5, test the package with
+v5 before overriding the range. Choosing a version does not fix a removed API
+or prove the package works at runtime.
+
+The examples use a stand-in package, `hono-something`, that declares a
+`hono` peer range of `^4.0.0`. The app already depends on `hono@5.0.0`.
+Use the real package name and the Hono version your app declares.
+
+### npm
+
+In the root `package.json`, scope the [override](https://docs.npmjs.com/files/package.json/#overrides)
+to that package. `$hono` refers to the app's direct dependency spec:
+
+```json
+{
+  "overrides": {
+    "hono-something": { "hono": "$hono" }
+  }
+}
+```
+
+In a fresh fixture project with npm **11.19.1**, `npm install` failed with
+`ERESOLVE` before the override and installed Hono 5 for the add-on afterward.
+
+### pnpm
+
+Use the root [`pnpm-workspace.yaml`](https://pnpm.io/settings/dependency-resolution#overrides),
+even for a single project:
+
+```yaml
+overrides:
+  "hono-something>hono": "5.0.0"
+```
+
+With pnpm **12.30.1**, the same fixture installed with the override and
+`strictPeerDependencies: true` still enabled. Keep the override in sync with
+the app's Hono version; current pnpm does not read it from `package.json`.
+
+### Yarn
+
+Keep v5 as the app's direct dependency. Yarn's root
+[`resolutions`](https://yarnpkg.com/configuration/manifest#resolutions)
+select a package version; they do not widen a declared peer range. With Yarn
+**4.19.0**, a fresh fixture with local packages installed v5 but reported
+`YN0060` for the `^4.0.0` peer, including when a resolution pinned Hono.
+For a peer-only mismatch, prefer a release of the add-on that declares v5
+support over treating that warning as resolved.
+
+If a different add-on has its own **regular dependency** on Hono and you have
+tested it with v5, a root `package.json` resolution can select the version for
+that dependency:
+
+```json
+{
+  "resolutions": {
+    "hono-with-dep/hono": "5.0.0"
+  }
+}
+```
+
+In a separate Yarn 4.19.0 fixture, this scoped form selected v5 instead of
+the add-on's private v4 copy, using local `file:` locators for the two versions.
+It is not a way to rewrite peer metadata.
+
 ## The other rules
 
 | Rule | With Hono 5 |
